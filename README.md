@@ -66,7 +66,7 @@ passwd/
 ### 1. Clone the repository
 
 ```bash
-git clone <your-repository>
+git clone https://github.com/daviramosds/passwd
 cd passwd
 ```
 
@@ -161,6 +161,19 @@ node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"
 
 ## 📚 API Documentation
 
+### Interactive Documentation (Swagger)
+
+Once the backend is running, access the interactive API documentation at:
+
+**http://localhost:3001/api-docs**
+
+The Swagger UI provides:
+- 📖 Complete API endpoint documentation
+- 🧪 Interactive testing interface
+- 📝 Request/response schemas
+- 🔐 Built-in authentication testing
+- 💡 Example requests and responses
+
 ### Authentication
 
 #### Register
@@ -198,6 +211,8 @@ GET    /api/passwords/search?q=... # Search
 ```
 
 > All password routes require header: `Authorization: Bearer {token}`
+> 
+> **Tip**: Use the Swagger UI at `/api-docs` to test these endpoints interactively!
 
 ## 🛠️ Technologies
 
@@ -217,6 +232,7 @@ GET    /api/passwords/search?q=... # Search
 - **bcrypt** - Password hashing
 - **jsonwebtoken** - Authentication
 - **express-validator** - Validation
+- **Swagger** - API documentation
 
 ### DevOps
 - **Docker** - Containerization
@@ -266,7 +282,8 @@ docker-compose ps           # Container status
 ## 🌐 Service Access
 
 - **Frontend**: http://localhost:5173
-- **Backend**: http://localhost:3001
+- **Backend API**: http://localhost:3001
+- **API Documentation (Swagger)**: http://localhost:3001/api-docs
 - **pgAdmin**: http://localhost:5050
   - Email: `admin@admin.com`
   - Password: `admin`

@@ -1,7 +1,8 @@
 import { useState, type FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
-import './Auth.css';
+import { Eye, EyeOff, Loader2, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 interface FormData {
   name: string;
@@ -24,6 +25,7 @@ interface AuthProps {
 
 export default function Auth({ mode }: AuthProps) {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot-password'>(mode);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -100,28 +102,50 @@ export default function Auth({ mode }: AuthProps) {
 
     setLoading(true);
     setSuccess(false);
+    setErrors({});
 
-    // Simulate API call
-    setTimeout(() => {
-      console.log('Form submitted:', { ...formData, mode: authMode, password: '***' });
-      setLoading(false);
-      setSuccess(true);
+    // Mock mode - skip API calls and go directly to dashboard
+    const USE_MOCK = true;
 
-      // Reset form after success
+    if (USE_MOCK) {
+      // Simulate a brief loading state
       setTimeout(() => {
-        setSuccess(false);
-        if (authMode === 'forgot-password') {
-          // Optional: switch back to sign in after password reset request
-        }
-        setFormData({
-          name: '',
-          email: '',
-          password: '',
-          confirmPassword: '',
-          rememberMe: false,
+        login('mock-token', { id: '1', name: 'Demo User', email: formData.email });
+        setSuccess(true);
+        setTimeout(() => navigate('/dashboard'), 500);
+      }, 500);
+      return;
+    }
+
+    // Original API code (disabled in mock mode)
+    try {
+      if (authMode === 'signup') {
+        const response = await api.post('/auth/signup', {
+          name: formData.name,
+          email: formData.email,
+          password: formData.password,
         });
-      }, 2000);
-    }, 1500);
+        login(response.data.token, response.data.user);
+        setSuccess(true);
+        setTimeout(() => navigate('/dashboard'), 1000);
+      } else if (authMode === 'signin') {
+        const response = await api.post('/auth/signin', {
+          email: formData.email,
+          password: formData.password,
+        });
+        login(response.data.token, response.data.user);
+        setSuccess(true);
+        setTimeout(() => navigate('/dashboard'), 1000);
+      } else {
+        // Forgot password implementation would go here
+        setLoading(false); // keep false for now as not implemented
+      }
+    } catch (err: any) {
+      console.error(err);
+      const errorMessage = err.response?.data?.message || err.response?.data?.error || 'Authentication failed. Please try again.';
+      setErrors(prev => ({ ...prev, email: errorMessage }));
+      setLoading(false);
+    }
   };
 
   const handleInputChange = (field: keyof FormData, value: string | boolean) => {
@@ -169,135 +193,134 @@ export default function Auth({ mode }: AuthProps) {
     }
   };
 
-  const getButtonText = () => {
-    if (loading) return '';
-    switch (authMode) {
-      case 'signup': return 'Sign Up';
-      case 'forgot-password': return 'Send Reset Link';
-      default: return 'Sign In';
-    }
-  };
+
 
   const getSuccessMessage = () => {
     switch (authMode) {
-      case 'signup': return '✓ Account created successfully!';
-      case 'forgot-password': return '✓ Reset link sent to your email!';
-      default: return '✓ Signed in successfully!';
+      case 'signup': return 'Account created successfully!';
+      case 'forgot-password': return 'Reset link sent to your email!';
+      default: return 'Signed in successfully!';
     }
   };
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <div className="auth-header">
-          <h1 className="auth-title">{getTitle()}</h1>
-          <p className="auth-subtitle">{getSubtitle()}</p>
+    <div className="w-full max-w-[440px] mx-auto animate-[fadeIn_0.4s_ease-out]">
+      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-10 shadow-xl relative overflow-hidden transition-all duration-200">
+        {/* Top accent line */}
+        <div className="absolute top-0 left-0 right-0 h-1 bg-primary" />
+
+        <div className="text-center mb-8">
+          <h1 className="text-3xl font-bold mb-2 text-gray-900 dark:text-gray-100 tracking-tight">{getTitle()}</h1>
+          <p className="text-gray-600 dark:text-gray-400 text-[0.95rem] font-normal leading-relaxed">{getSubtitle()}</p>
         </div>
 
         {success && (
-          <div className="success-message">
+          <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400 px-4 py-3 rounded-lg mb-6 text-center font-medium flex items-center justify-center gap-2 animate-[fadeIn_0.3s_ease]">
+            <CheckCircle2 size={18} />
             {getSuccessMessage()}
           </div>
         )}
 
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
           {authMode === 'signup' && (
-            <div className="input-group">
-              <label htmlFor="name">Full Name</label>
+            <div className="relative">
+              <label htmlFor="name" className="block mb-1.5 text-gray-900 dark:text-gray-100 text-sm font-medium">Full Name</label>
               <input
                 id="name"
                 type="text"
                 placeholder="John Doe"
                 value={formData.name}
                 onChange={(e) => handleInputChange('name', e.target.value)}
-                className={errors.name ? 'input-error' : ''}
+                className={`w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 text-[0.9375rem] px-4 py-3 transition-all outline-none focus:bg-white dark:focus:bg-gray-700 focus:border-primary focus:ring-4 focus:ring-primary/10 hover:border-gray-400 dark:hover:border-gray-500 ${errors.name ? 'border-red-500 bg-red-50 dark:bg-red-900/20 focus:ring-red-100' : ''}`}
               />
-              {errors.name && <div className="error-message">{errors.name}</div>}
+              {errors.name && <div className="text-red-600 dark:text-red-400 text-[0.8125rem] mt-1.5 flex items-center gap-1 font-medium">⚠ {errors.name}</div>}
             </div>
           )}
 
-          <div className="input-group">
-            <label htmlFor="email">Email Address</label>
+          <div className="relative">
+            <label htmlFor="email" className="block mb-1.5 text-gray-900 dark:text-gray-100 text-sm font-medium">Email Address</label>
             <input
               id="email"
               type="email"
               placeholder="name@example.com"
               value={formData.email}
               onChange={(e) => handleInputChange('email', e.target.value)}
-              className={errors.email ? 'input-error' : ''}
+              className={`w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 text-[0.9375rem] px-4 py-3 transition-all outline-none focus:bg-white dark:focus:bg-gray-700 focus:border-primary focus:ring-4 focus:ring-primary/10 hover:border-gray-400 dark:hover:border-gray-500 ${errors.email ? 'border-red-500 bg-red-50 dark:bg-red-900/20 focus:ring-red-100' : ''}`}
             />
-            {errors.email && <div className="error-message">{errors.email}</div>}
+            {errors.email && <div className="text-red-600 dark:text-red-400 text-[0.8125rem] mt-1.5 flex items-center gap-1 font-medium">⚠ {errors.email}</div>}
           </div>
 
           {authMode !== 'forgot-password' && (
-            <div className="input-group">
-              <label htmlFor="password">Password</label>
-              <div className="password-input-wrapper">
+            <div className="relative">
+              <label htmlFor="password" className="block mb-1.5 text-gray-900 dark:text-gray-100 text-sm font-medium">Password</label>
+              <div className="relative">
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   value={formData.password}
                   onChange={(e) => handleInputChange('password', e.target.value)}
-                  className={`password-input ${errors.password ? 'input-error' : ''}`}
+                  className={`w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 text-[0.9375rem] px-4 py-3 pr-12 transition-all outline-none focus:bg-white dark:focus:bg-gray-700 focus:border-primary focus:ring-4 focus:ring-primary/10 hover:border-gray-400 dark:hover:border-gray-500 ${errors.password ? 'border-red-500 bg-red-50 dark:bg-red-900/20 focus:ring-red-100' : ''}`}
                 />
                 <button
                   type="button"
-                  className="password-toggle"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-text-primary p-1 rounded transition-colors"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
                 </button>
               </div>
-              {errors.password && <div className="error-message">{errors.password}</div>}
+              {errors.password && <div className="text-red-600 dark:text-red-400 text-[0.8125rem] mt-1.5 flex items-center gap-1 font-medium">⚠ {errors.password}</div>}
             </div>
           )}
 
           {authMode === 'signup' && (
-            <div className="input-group">
-              <label htmlFor="confirmPassword">Confirm Password</label>
-              <div className="password-input-wrapper">
+            <div className="relative">
+              <label htmlFor="confirmPassword" className="block mb-1.5 text-gray-900 dark:text-gray-100 text-sm font-medium">Confirm Password</label>
+              <div className="relative">
                 <input
                   id="confirmPassword"
                   type={showConfirmPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   value={formData.confirmPassword}
                   onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
-                  className={`password-input ${errors.confirmPassword ? 'input-error' : ''}`}
+                  className={`w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 text-[0.9375rem] px-4 py-3 pr-12 transition-all outline-none focus:bg-white dark:focus:bg-gray-700 focus:border-primary focus:ring-4 focus:ring-primary/10 hover:border-gray-400 dark:hover:border-gray-500 ${errors.confirmPassword ? 'border-red-500 bg-red-50 dark:bg-red-900/20 focus:ring-red-100' : ''}`}
                 />
                 <button
                   type="button"
-                  className="password-toggle"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded transition-colors"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                 >
                   {showConfirmPassword ? <Eye size={20} /> : <EyeOff size={20} />}
                 </button>
               </div>
-              {errors.confirmPassword && <div className="error-message">{errors.confirmPassword}</div>}
+              {errors.confirmPassword && <div className="text-red-600 dark:text-red-400 text-[0.8125rem] mt-1.5 flex items-center gap-1 font-medium">⚠ {errors.confirmPassword}</div>}
             </div>
           )}
 
           {authMode === 'signin' && (
-            <div className="remember-forgot-row">
-              <div className="checkbox-group">
+            <div className="flex items-center justify-between mt-[-0.25rem]">
+              <div className="flex items-center gap-2">
                 <input
                   id="rememberMe"
                   type="checkbox"
                   checked={formData.rememberMe}
                   onChange={(e) => handleInputChange('rememberMe', e.target.checked)}
+                  className="w-4 h-4 border-gray-300 dark:border-gray-600 rounded text-primary focus:ring-primary/20 cursor-pointer accent-primary"
                 />
-                <label htmlFor="rememberMe">Remember me</label>
+                <label htmlFor="rememberMe" className="text-gray-600 dark:text-gray-400 text-sm cursor-pointer select-none">Remember me</label>
               </div>
 
-              <div className="forgot-password">
+              <div className="text-sm">
                 <a
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
                     switchMode('forgot-password');
                   }}
+                  className="text-primary hover:text-primary-hover hover:underline font-medium transition-colors"
                 >
                   Forgot password?
                 </a>
@@ -307,23 +330,33 @@ export default function Auth({ mode }: AuthProps) {
 
           <button
             type="submit"
-            className={`submit-button ${loading ? 'loading' : ''}`}
+            className="w-full mt-2 py-3.5 px-6 bg-primary hover:bg-primary-dark text-white font-semibold rounded-full shadow-sm hover:shadow-md transition-all disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center relative overflow-hidden"
             disabled={loading}
           >
-            {getButtonText()}
+            {loading && <Loader2 className="animate-spin absolute" size={20} />}
+            <span className={loading ? 'invisible' : ''}>
+              {authMode === 'signup' ? 'Sign Up' : (authMode === 'forgot-password' ? 'Send Reset Link' : 'Sign In')}
+            </span>
+
           </button>
         </form>
 
-        <div className="auth-divider">
-          <span>
+        <div className="flex items-center gap-4 my-8">
+          <div className="flex-1 h-px bg-gray-200 dark:bg-gray-600"></div>
+          <span className="text-gray-400 dark:text-gray-500 text-sm font-medium">
             {authMode === 'signup' ? 'Already have an account?' :
               authMode === 'forgot-password' ? 'Remember your password?' :
                 "Don't have an account?"}
           </span>
+          <div className="flex-1 h-px bg-gray-200 dark:bg-gray-600"></div>
         </div>
 
-        <div className="auth-toggle">
-          <button type="button" onClick={() => switchMode(authMode === 'signup' ? 'signin' : 'signup')}>
+        <div className="text-center">
+          <button
+            type="button"
+            onClick={() => switchMode(authMode === 'signup' ? 'signin' : 'signup')}
+            className="text-primary hover:text-primary-dark font-semibold text-[0.95rem] hover:underline transition-all bg-transparent border-none p-0 cursor-pointer inline-block"
+          >
             {authMode === 'signup' ? 'Sign In' : (authMode === 'forgot-password' ? 'Back to Sign In' : 'Sign Up')}
           </button>
         </div>

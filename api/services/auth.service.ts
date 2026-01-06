@@ -1,7 +1,9 @@
 import bcrypt from 'bcryptjs';
-import prisma from '../config/database';
+import { db } from '../db';
+import { users } from '../db/schema';
 import { generateToken } from '../utils/jwt';
 import { AppError } from '../middlewares/errorHandler';
+import { eq } from 'drizzle-orm';
 
 export interface SignUpData {
   name: string;
@@ -30,8 +32,8 @@ export async function signUp(data: SignUpData): Promise<AuthResponse> {
   const { name, email, password } = data;
 
   // Check if user already exists
-  const existingUser = await prisma.user.findUnique({
-    where: { email },
+  const existingUser = await db.query.users.findFirst({
+    where: eq(users.email, email),
   });
 
   if (existingUser) {
@@ -42,18 +44,11 @@ export async function signUp(data: SignUpData): Promise<AuthResponse> {
   const hashedPassword = await bcrypt.hash(password, 10);
 
   // Create user
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      password: hashedPassword,
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-    },
-  });
+  const [user] = await db.insert(users).values({
+    name,
+    email,
+    password: hashedPassword,
+  }).returning();
 
   // Generate token
   const token = generateToken({
@@ -62,7 +57,11 @@ export async function signUp(data: SignUpData): Promise<AuthResponse> {
   });
 
   return {
-    user,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    },
     token,
   };
 }
@@ -74,8 +73,8 @@ export async function signIn(data: SignInData): Promise<AuthResponse> {
   const { email, password } = data;
 
   // Find user
-  const user = await prisma.user.findUnique({
-    where: { email },
+  const user = await db.query.users.findFirst({
+    where: eq(users.email, email),
   });
 
   if (!user) {
@@ -109,9 +108,9 @@ export async function signIn(data: SignInData): Promise<AuthResponse> {
  * Get user profile
  */
 export async function getProfile(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: {
       id: true,
       name: true,
       email: true,
